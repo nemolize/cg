@@ -139,6 +139,8 @@ async function main(): Promise<number> {
   const resumeLines: string[] = [];
   const dumping = opts.session !== undefined;
   const dumpedSessions = new Set<string>();
+  let lastDumpKey: string | undefined;
+  let bannersPrinted = 0;
   // Keyed by source and file as well as id: a shared "?" would merge unrelated
   // sessionless turns, and the two agents' id spaces overlap in form.
   const sessionTally = new Map<
@@ -161,6 +163,8 @@ async function main(): Promise<number> {
       const dumpKey = `${hit.turn.source}\0${hit.turn.sessionId ?? "?"}`;
       const newSession = dumping && !dumpedSessions.has(dumpKey);
       if (newSession) dumpedSessions.add(dumpKey);
+      const bannerNeeded = dumping && dumpKey !== lastDumpKey;
+      lastDumpKey = dumpKey;
 
       if (opts.summary === "sessions") {
         const key =
@@ -181,11 +185,10 @@ async function main(): Promise<number> {
       } else if (opts.json) {
         await writeStdout(formatHitJson(hit, opts, home) + "\n");
       } else if (dumping) {
-        if (newSession) {
+        if (bannerNeeded) {
           const banner = formatDumpBanner(hit.turn, home, color);
-          await writeStdout(
-            (dumpedSessions.size > 1 ? "\n" : "") + banner + "\n\n",
-          );
+          await writeStdout((bannersPrinted > 0 ? "\n" : "") + banner + "\n\n");
+          bannersPrinted++;
         }
         await writeStdout(formatDumpTurn(hit, opts, color) + "\n\n");
       } else {

@@ -1092,3 +1092,48 @@ test("colored output keeps supplementary-plane text intact when a match splits a
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a session that returns after another keeps its own banner in a prefix dump", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cg-cli-"));
+  const turn = (sessionId, content) =>
+    JSON.stringify({
+      type: "user",
+      sessionId,
+      timestamp: "2026-07-13T00:00:00Z",
+      cwd: "/proj",
+      message: { content },
+    });
+  writeFileSync(
+    join(dir, "a.jsonl"),
+    [turn("abc1", "one"), turn("abc2", "two"), turn("abc1", "one again")].join(
+      "\n",
+    ),
+  );
+  try {
+    const args = ["--source", "claude", "--root", dir, "--session", "abc"];
+    const dump = spawnCli(args);
+    const banners = dump.stdout
+      .split("\n")
+      .filter((line) => line.includes("abc1") || line.includes("abc2"));
+    expect(banners.map((l) => (l.includes("abc1") ? "abc1" : "abc2"))).toEqual([
+      "abc1",
+      "abc2",
+      "abc1",
+    ]);
+    expect(dump.stdout.indexOf("one again")).toBeGreaterThan(
+      dump.stdout.lastIndexOf("abc1"),
+    );
+    expect(dump.stderr).toContain("matched 2 sessions");
+
+    const resume = spawnCli([...args, "--print-resume"]);
+    const commands = resume.stdout
+      .split("\n")
+      .filter((line) => line.includes("--resume"));
+    expect(commands).toHaveLength(2);
+
+    const json = runCli([...args, "--json"]);
+    expect(json.trim().split("\n")).toHaveLength(3);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
