@@ -100,11 +100,16 @@ function highlight(
   color: boolean,
 ): string {
   if (!color || ranges.length === 0) return line;
-  // Ranges from `matchAll` are already left-to-right and non-overlapping.
+  // The regex has no `u` flag, so a range can end between the halves of a
+  // surrogate pair; widen it so the styling never splits the pair.
+  const insidePair = (i: number): boolean =>
+    (line.codePointAt(i - 1) ?? 0) > 0xffff;
   let out = "";
   let cursor = 0;
-  for (const [start, end] of ranges) {
-    if (start < cursor) continue;
+  for (const [a, b] of ranges) {
+    const start = Math.max(cursor, insidePair(a) ? a - 1 : a);
+    const end = insidePair(b) ? b + 1 : b;
+    if (start >= end) continue;
     out +=
       line.slice(cursor, start) + BOLD_RED + line.slice(start, end) + RESET;
     cursor = end;
