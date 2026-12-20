@@ -121,18 +121,17 @@ function highlight(
   return out;
 }
 
-/**
- * Index of the `⚙ <tool>` header owning `idx` — a match deep inside a long
- * argument would otherwise show with no sign of which tool ran.
- */
-function toolHeaderIndex(lines: string[], idx: number): number | undefined {
-  for (let i = idx; i >= 0; i--) {
-    const line = lines[i] ?? "";
-    if (line.startsWith(TOOL_MARK)) return i;
-    // A blank line ends the argument block, so prose can't borrow a header.
-    if (i < idx && line === "") return undefined;
+function toolHeaderOwners(lines: string[]): (number | undefined)[] {
+  const owner: (number | undefined)[] = [];
+  let open: number | undefined;
+  for (const [i, line] of lines.entries()) {
+    const isHeader = line.startsWith(TOOL_MARK);
+    owner.push(isHeader ? i : open);
+    if (isHeader) open = i;
+    // A blank line ends the argument block, after a matched blank line still saw its header.
+    else if (line === "") open = undefined;
   }
-  return undefined;
+  return owner;
 }
 
 /**
@@ -198,11 +197,12 @@ export function formatHit(
   const show = new Set<number>();
   const tools: string[] = [];
   const hoisted = new Set<number>();
+  const headerOwners = toolHeaderOwners(turn.textLines);
   for (const idx of hit.matchedLineIndices) {
     for (let i = idx - opts.context; i <= idx + opts.context; i++) {
       if (i >= 0 && i < turn.textLines.length) show.add(i);
     }
-    const at = toolHeaderIndex(turn.textLines, idx);
+    const at = headerOwners[idx];
     if (at === undefined) continue;
     show.add(at);
     hoisted.add(at);

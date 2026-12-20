@@ -659,3 +659,85 @@ test("highlight styles a whole pair when ranges split it, and still styles the r
   );
   expect(out).toContain("\x1b[1;31ma😀\x1b[0m\x1b[1;31mb\x1b[0m");
 });
+
+function referenceHeaderIndex(lines, idx) {
+  for (let i = idx; i >= 0; i--) {
+    const line = lines[i] ?? "";
+    if (line.startsWith("⚙")) return i;
+    if (i < idx && line === "") return undefined;
+  }
+  return undefined;
+}
+
+function headerTools(out) {
+  const match = /\s\[([^\]]*)\]$/.exec(out.split("\n")[0] ?? "");
+  return match === null ? [] : (match[1] ?? "").split(", ");
+}
+
+function formatMatches(lines, matched) {
+  const h = hit({ textLines: lines });
+  h.matchedLineIndices = matched;
+  return formatHit(
+    h,
+    { ...opts, pattern: "needle", context: 0 },
+    "/home/u",
+    false,
+  );
+}
+
+test("header hoisting stops at blank lines and keeps several tool blocks", () => {
+  const cases = [
+    { lines: ["⚙ Bash", "a", "needle"], matched: [2], tools: ["Bash"] },
+    { lines: ["⚙ Bash", "a", "", "needle"], matched: [3], tools: [] },
+    {
+      lines: ["⚙ Bash", "needle", "", "⚙ Read", "x", "needle"],
+      matched: [1, 5],
+      tools: ["Bash", "Read"],
+    },
+    { lines: ["⚙ Bash", "needle", "needle"], matched: [1, 2], tools: ["Bash"] },
+    { lines: ["prose", "needle"], matched: [1], tools: [] },
+    { lines: ["x", "⚙ Bash needle"], matched: [1], tools: ["Bash needle"] },
+    { lines: ["⚙ Bash", "arg", ""], matched: [2], tools: ["Bash"] },
+    { lines: ["⚙ Bash", "", "", "x"], matched: [2], tools: [] },
+  ];
+  for (const { lines, matched, tools } of cases) {
+    expect(headerTools(formatMatches(lines, matched))).toEqual(tools);
+  }
+});
+
+test("header lookup agrees with the scan-back oracle on generated turns", () => {
+  let seed = 12345;
+  const next = (n) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed % n;
+  };
+  const kinds = ["⚙ Bash", "⚙ Read", "arg needle", "arg", "", "needle"];
+  for (let round = 0; round < 300; round++) {
+    // A unique name per header line makes the name identify the owner's index.
+    const lines = Array.from({ length: 1 + next(40) }, (_, i) => {
+      const kind = kinds[next(kinds.length)];
+      return kind.startsWith("⚙") ? `${kind}${i}` : kind;
+    });
+    const matched = lines.flatMap((l, i) => (l.includes("needle") ? [i] : []));
+    const want = [];
+    for (const idx of matched) {
+      const at = referenceHeaderIndex(lines, idx);
+      const name = at === undefined ? undefined : lines[at].slice(2);
+      if (name !== undefined && !want.includes(name)) want.push(name);
+    }
+    expect(headerTools(formatMatches(lines, matched))).toEqual(want);
+  }
+});
+
+test("dense matches format in linear time", () => {
+  const count = 100_000;
+  const lines = Array.from({ length: count }, () => "needle");
+  const start = performance.now();
+  const out = formatMatches(
+    lines,
+    lines.map((_, i) => i),
+  );
+  const elapsed = performance.now() - start;
+  expect(out.split("\n")).toHaveLength(count + 1);
+  expect(elapsed).toBeLessThan(5000);
+});
