@@ -647,3 +647,15 @@ test("--json keeps the raw text, escaped by JSON itself", () => {
   expect(line).not.toContain(ESC);
   expect(JSON.parse(line).matchedLines).toEqual([`${ESC}[31mred`]);
 });
+
+test("highlight styles a whole pair when ranges split it, and still styles the rest", () => {
+  const h = hit();
+  h.turn.textLines = ["a😀b"];
+  h.matchedLineIndices = [0];
+  const out = formatDumpTurn(
+    h,
+    { ...opts, pattern: "..", regex: true, fixed: false },
+    true,
+  );
+  expect(out).toContain("\x1b[1;31ma😀\x1b[0m\x1b[1;31mb\x1b[0m");
+});

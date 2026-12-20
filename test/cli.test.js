@@ -1054,3 +1054,41 @@ test("a literal search finds a needle on a line past the regex limit, --regex sk
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("colored output keeps supplementary-plane text intact when a match splits a pair", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cg-cli-"));
+  const sessionId = "cccccccc-1111-2222-3333-444444444444";
+  writeFileSync(
+    join(dir, "emoji.jsonl"),
+    JSON.stringify({
+      type: "user",
+      sessionId,
+      timestamp: "2026-07-13T00:00:00Z",
+      cwd: "/proj-emoji",
+      message: { content: "a😀b 𠮷" },
+    }),
+  );
+  // eslint-disable-next-line no-control-regex
+  const stripSgr = (s) => s.replace(/\x1b\[[0-9;]*m/g, "");
+  const run = (color, ...args) =>
+    runCli(["--source", "claude", "--root", dir, ...args, "--color", color]);
+  try {
+    for (const pattern of [
+      ".",
+      "..",
+      "\\uDE00",
+      "\\uD83D",
+      "[\\uD800-\\uDFFF]",
+    ]) {
+      for (const extra of [[], ["--session", sessionId]]) {
+        const args = ["-e", pattern, ...extra];
+        const colored = run("always", ...args);
+        expect(colored).toContain("\x1b[1;31m");
+        expect(stripSgr(colored)).toBe(run("never", ...args));
+      }
+    }
+    expect(stripSgr(run("always", "-e", "."))).toContain("a😀b 𠮷");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
