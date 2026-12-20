@@ -1,6 +1,11 @@
 import { applyPatchPaths } from "./applyPatch.js";
 import { isRecord } from "./guards.js";
-import { renderToolInput, renderValue, TOOL_MARK } from "./textExtract.js";
+import {
+  appendLines,
+  renderToolInput,
+  renderValue,
+  TOOL_MARK,
+} from "./textExtract.js";
 import type { ContentKind, ToolCall, ToolResult, Turn } from "./types.js";
 
 /**
@@ -91,7 +96,8 @@ function collectMessageText(content: unknown): string[] {
   for (const block of content) {
     if (!isRecord(block)) continue;
     const text = block["text"];
-    if (typeof text === "string" && text !== "") out.push(...text.split("\n"));
+    if (typeof text === "string" && text !== "")
+      appendLines(out, text.split("\n"));
   }
   return out;
 }
@@ -178,7 +184,8 @@ function readReasoning(payload: Record<string, unknown>): string[] {
   for (const block of summary) {
     if (!isRecord(block)) continue;
     const text = block["text"];
-    if (typeof text === "string" && text !== "") out.push(...text.split("\n"));
+    if (typeof text === "string" && text !== "")
+      appendLines(out, text.split("\n"));
   }
   return out;
 }

@@ -400,3 +400,17 @@ test("a thinking block echoed inside a tool result is data, not the turn's think
     ]).contentKinds,
   ).toStrictEqual(["tool_result"]);
 });
+
+const HUGE = "x\n".repeat(200_000);
+
+test("a tool_use input with more lines than the engine accepts as call arguments is kept whole", () => {
+  const lines = extractTextLines([
+    {
+      type: "tool_use",
+      name: "Write",
+      input: { content: `${HUGE}last line` },
+    },
+  ]);
+  expect(lines).toHaveLength(1 + 200_001);
+  expect(lines.at(-1)).toBe("last line");
+});

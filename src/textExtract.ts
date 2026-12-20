@@ -139,7 +139,7 @@ function collectToolUse(
   if (name !== "") out.push(`${TOOL_MARK} ${name}`);
 
   const input = block["input"];
-  out.push(...renderToolInput(input));
+  appendLines(out, renderToolInput(input));
   const paths = isRecord(input)
     ? Object.entries(input).flatMap(([key, value]) =>
         PATH_FIELDS.has(key) && typeof value === "string" && value !== ""
@@ -158,6 +158,14 @@ function collectToolUse(
       ...(input != null ? { input } : {}),
     });
   }
+}
+
+/**
+ * Not `out.push(...lines)`: a spread passes every line as a call argument, and a
+ * record with enough lines exceeds the engine's argument limit.
+ */
+export function appendLines(out: string[], lines: readonly string[]): void {
+  for (const line of lines) out.push(line);
 }
 
 export function renderToolInput(input: unknown): string[] {
