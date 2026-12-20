@@ -401,7 +401,8 @@ test("a thinking block echoed inside a tool result is data, not the turn's think
   ).toStrictEqual(["tool_result"]);
 });
 
-const HUGE = "x\n".repeat(200_000);
+const OVER_ARG_LIMIT_LINES = 200_000;
+const HUGE = "x\n".repeat(OVER_ARG_LIMIT_LINES);
 
 test("a tool_use input with more lines than the engine accepts as call arguments is kept whole", () => {
   const lines = extractTextLines([
@@ -411,6 +412,6 @@ test("a tool_use input with more lines than the engine accepts as call arguments
       input: { content: `${HUGE}last line` },
     },
   ]);
-  expect(lines).toHaveLength(1 + 200_001);
+  expect(lines).toHaveLength(1 + OVER_ARG_LIMIT_LINES + 1);
   expect(lines.at(-1)).toBe("last line");
 });

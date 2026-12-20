@@ -1,11 +1,7 @@
 import { applyPatchPaths } from "./applyPatch.js";
 import { isRecord } from "./guards.js";
-import {
-  appendLines,
-  renderToolInput,
-  renderValue,
-  TOOL_MARK,
-} from "./textExtract.js";
+import { appendLines } from "./lines.js";
+import { renderToolInput, renderValue, TOOL_MARK } from "./textExtract.js";
 import type { ContentKind, ToolCall, ToolResult, Turn } from "./types.js";
 
 /**

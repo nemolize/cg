@@ -1,4 +1,5 @@
 import { isRecord } from "./guards.js";
+import { appendLines } from "./lines.js";
 import type { ContentKind, ToolCall, ToolResult } from "./types.js";
 
 /** Text lines plus the tool calls `--tool` / `--file` filter on. */
@@ -158,14 +159,6 @@ function collectToolUse(
       ...(input != null ? { input } : {}),
     });
   }
-}
-
-/**
- * Not `out.push(...lines)`: a spread passes every line as a call argument, and a
- * record with enough lines exceeds the engine's argument limit.
- */
-export function appendLines(out: string[], lines: readonly string[]): void {
-  for (const line of lines) out.push(line);
 }
 
 export function renderToolInput(input: unknown): string[] {
