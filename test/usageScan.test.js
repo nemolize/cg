@@ -124,7 +124,7 @@ test("a reply with no final line yields its last line, flagged unfinalised", asy
   });
 });
 
-test("a message.id in several files counts once, from the smallest path", async () => {
+test("equally final copies of a message.id tie on the smallest path", async () => {
   await withDirs(async (dirs) => {
     const line = (sessionId) =>
       claudeLine({ sessionId, stop: "end_turn", usage: claudeUsage() });

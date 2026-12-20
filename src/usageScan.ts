@@ -5,6 +5,7 @@ import type { Options, ResolvedRoot, Turn } from "./types.js";
 import {
   type CodexUsageLine,
   isDuplicateCodexEvent,
+  isPreferredClaudeCopy,
   parseClaudeUsageLine,
   parseCodexUsageLine,
   type UsageEvent,
@@ -32,11 +33,6 @@ function inScope(event: UsageEvent, opts: Options): boolean {
   return passesFilters(turn, opts);
 }
 
-function beatsKept(candidate: UsageEvent, kept: UsageEvent): boolean {
-  if (candidate.final !== kept.final) return candidate.final === true;
-  return candidate.file < kept.file;
-}
-
 async function* scanClaude(
   root: ResolvedRoot,
   opts: Options,
@@ -61,7 +57,7 @@ async function* scanClaude(
           : { ...final, final: true };
       if (!inScope(chosen, opts)) continue;
       const kept = byMessage.get(id);
-      if (kept === undefined || beatsKept(chosen, kept)) {
+      if (kept === undefined || isPreferredClaudeCopy(chosen, kept)) {
         byMessage.set(id, chosen);
       }
     }

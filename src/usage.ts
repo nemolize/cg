@@ -79,6 +79,14 @@ export function isFinalClaudeUsage(
   return message["stop_reason"] != null || usage["iterations"] != null;
 }
 
+export function isPreferredClaudeCopy(
+  candidate: UsageEvent,
+  kept: UsageEvent,
+): boolean {
+  if (candidate.final !== kept.final) return candidate.final === true;
+  return candidate.file < kept.file;
+}
+
 export function isDuplicateCodexEvent(
   previousInfoKey: string | undefined,
   infoKey: string,
