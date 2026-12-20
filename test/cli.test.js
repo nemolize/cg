@@ -1071,11 +1071,7 @@ test("colored output keeps supplementary-plane text intact when a match splits a
   // eslint-disable-next-line no-control-regex
   const stripSgr = (s) => s.replace(/\x1b\[[0-9;]*m/g, "");
   const run = (color, ...args) =>
-    execFileSync(
-      "node",
-      [cliPath, "--source", "claude", "--root", dir, ...args, "--color", color],
-      { encoding: "utf8", env: cliEnv() },
-    );
+    runCli(["--source", "claude", "--root", dir, ...args, "--color", color]);
   try {
     for (const pattern of [
       ".",

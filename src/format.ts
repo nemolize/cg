@@ -106,9 +106,12 @@ function highlight(
     (line.codePointAt(i - 1) ?? 0) > 0xffff;
   let out = "";
   let cursor = 0;
-  for (const [a, b] of ranges) {
-    const start = Math.max(cursor, insidePair(a) ? a - 1 : a);
-    const end = insidePair(b) ? b + 1 : b;
+  for (const [matchStart, matchEnd] of ranges) {
+    const start = Math.max(
+      cursor,
+      insidePair(matchStart) ? matchStart - 1 : matchStart,
+    );
+    const end = insidePair(matchEnd) ? matchEnd + 1 : matchEnd;
     if (start >= end) continue;
     out +=
       line.slice(cursor, start) + BOLD_RED + line.slice(start, end) + RESET;
