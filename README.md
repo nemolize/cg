@@ -404,7 +404,8 @@ a `message.id`. In a completed reply from Claude Code 2.1.307 every line carries
 the same final usage; before that, early lines carry placeholders and only the
 line with a `stop_reason` or `usage.iterations` is final. The record takes the last such
 line. A `message.id` that appears in several files (resumed or forked history)
-yields one record, from the file with the smallest path among the files in scope.
+yields one record, chosen among the copies in scope: a final copy wins over an
+unfinished one, and the smallest path breaks a tie.
 
 **One record per Codex model call.** A `token_count` event whose whole `info`
 equals the previous event's in the same file (a rate-limit refresh), and one

@@ -5,6 +5,7 @@ import {
   formatUsageJson,
   isDuplicateCodexEvent,
   isFinalClaudeUsage,
+  isPreferredClaudeCopy,
   parseClaudeUsageLine,
   parseCodexUsageLine,
 } from "../src/usage.js";
@@ -284,4 +285,23 @@ test("a Codex record carries no final or messageId key", () => {
   expect(json).not.toHaveProperty("final");
   expect(json).not.toHaveProperty("messageId");
   expect(json.usage.reasoningOutputTokens).toBe(6);
+});
+
+test("a final Claude copy beats an unfinished one in either path order, and equal kinds tie on the smaller path", () => {
+  const copy = (file, final) => ({ file, final });
+  for (const [a, b] of [
+    ["a.jsonl", "b.jsonl"],
+    ["b.jsonl", "a.jsonl"],
+  ]) {
+    expect(isPreferredClaudeCopy(copy(a, true), copy(b, false))).toBe(true);
+    expect(isPreferredClaudeCopy(copy(a, false), copy(b, true))).toBe(false);
+  }
+  for (const final of [true, false]) {
+    expect(
+      isPreferredClaudeCopy(copy("a.jsonl", final), copy("b.jsonl", final)),
+    ).toBe(true);
+    expect(
+      isPreferredClaudeCopy(copy("b.jsonl", final), copy("a.jsonl", final)),
+    ).toBe(false);
+  }
 });

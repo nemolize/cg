@@ -627,6 +627,7 @@ test("--help documents --usage, its keys, final and both dedupe rules", () => {
     "reasoningOutputTokens",
     "totalTokens",
     "final",
+    "final copy wins over an unfinished one",
     "smallest path",
     "fork",
   ]) {

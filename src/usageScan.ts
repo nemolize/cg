@@ -5,6 +5,7 @@ import type { Options, ResolvedRoot, Turn } from "./types.js";
 import {
   type CodexUsageLine,
   isDuplicateCodexEvent,
+  isPreferredClaudeCopy,
   parseClaudeUsageLine,
   parseCodexUsageLine,
   type UsageEvent,
@@ -56,7 +57,9 @@ async function* scanClaude(
           : { ...final, final: true };
       if (!inScope(chosen, opts)) continue;
       const kept = byMessage.get(id);
-      if (kept === undefined || file < kept.file) byMessage.set(id, chosen);
+      if (kept === undefined || isPreferredClaudeCopy(chosen, kept)) {
+        byMessage.set(id, chosen);
+      }
     }
   }
   yield* byMessage.values();
