@@ -713,10 +713,11 @@ test("header lookup agrees with the scan-back oracle on generated turns", () => 
   };
   const kinds = ["⚙ Bash", "⚙ Read", "arg needle", "arg", "", "needle"];
   for (let round = 0; round < 300; round++) {
-    const lines = Array.from(
-      { length: 1 + next(40) },
-      () => kinds[next(kinds.length)],
-    );
+    // A unique name per header line makes the name identify the owner's index.
+    const lines = Array.from({ length: 1 + next(40) }, (_, i) => {
+      const kind = kinds[next(kinds.length)];
+      return kind.startsWith("⚙") ? `${kind}${i}` : kind;
+    });
     const matched = lines.flatMap((l, i) => (l.includes("needle") ? [i] : []));
     const want = [];
     for (const idx of matched) {
@@ -724,29 +725,17 @@ test("header lookup agrees with the scan-back oracle on generated turns", () => 
       const name = at === undefined ? undefined : lines[at].slice(2);
       if (name !== undefined && !want.includes(name)) want.push(name);
     }
-    const h = hit({ textLines: lines });
-    h.matchedLineIndices = matched;
-    const out = formatHit(
-      h,
-      { ...opts, pattern: "needle", context: 0 },
-      "/home/u",
-      false,
-    );
-    expect(headerTools(out)).toEqual(want);
+    expect(headerTools(formatMatches(lines, matched))).toEqual(want);
   }
 });
 
 test("dense matches format in linear time", () => {
   const count = 100_000;
   const lines = Array.from({ length: count }, () => "needle");
-  const h = hit({ textLines: lines });
-  h.matchedLineIndices = lines.map((_, i) => i);
   const start = performance.now();
-  const out = formatHit(
-    h,
-    { ...opts, pattern: "needle", context: 0 },
-    "/home/u",
-    false,
+  const out = formatMatches(
+    lines,
+    lines.map((_, i) => i),
   );
   const elapsed = performance.now() - start;
   expect(out.split("\n")).toHaveLength(count + 1);

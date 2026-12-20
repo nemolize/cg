@@ -121,22 +121,17 @@ function highlight(
   return out;
 }
 
-/** Header index owning each line, from one forward pass so dense turns stay linear. */
-function toolHeaderLookup(
-  lines: string[],
-  upTo: number,
-): (idx: number) => number | undefined {
-  // A blank line ends the argument block; a blank line that matched still sees the header above.
+function toolHeaderOwners(lines: string[]): (number | undefined)[] {
   const owner: (number | undefined)[] = [];
   let open: number | undefined;
   for (const [i, line] of lines.entries()) {
-    if (i > upTo) break;
     const isHeader = line.startsWith(TOOL_MARK);
     owner.push(isHeader ? i : open);
     if (isHeader) open = i;
+    // A blank line ends the argument block, after a matched blank line still saw its header.
     else if (line === "") open = undefined;
   }
-  return (idx) => owner[idx];
+  return owner;
 }
 
 /**
@@ -202,15 +197,12 @@ export function formatHit(
   const show = new Set<number>();
   const tools: string[] = [];
   const hoisted = new Set<number>();
-  let lastMatch = -1;
-  for (const idx of hit.matchedLineIndices)
-    lastMatch = Math.max(lastMatch, idx);
-  const toolHeaderIndex = toolHeaderLookup(turn.textLines, lastMatch);
+  const headerOwners = toolHeaderOwners(turn.textLines);
   for (const idx of hit.matchedLineIndices) {
     for (let i = idx - opts.context; i <= idx + opts.context; i++) {
       if (i >= 0 && i < turn.textLines.length) show.add(i);
     }
-    const at = toolHeaderIndex(idx);
+    const at = headerOwners[idx];
     if (at === undefined) continue;
     show.add(at);
     hoisted.add(at);
