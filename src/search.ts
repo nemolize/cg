@@ -1,5 +1,5 @@
 import { passesFilters } from "./filters.js";
-import { findTranscripts, loadTurns } from "./loader.js";
+import { findTranscripts, loadTurns, type SkippedRecords } from "./loader.js";
 import { buildMatcher } from "./matcher.js";
 import { buildPrefilter } from "./prefilter.js";
 import type { Hit, Options } from "./types.js";
@@ -12,14 +12,17 @@ import type { Hit, Options } from "./types.js";
  * sequentially and lazily so a large corpus streams rather than loading
  * wholesale.
  */
-export async function* search(opts: Options): AsyncGenerator<Hit> {
+export async function* search(
+  opts: Options,
+  skipped?: SkippedRecords,
+): AsyncGenerator<Hit> {
   const matcher = buildMatcher(opts);
   const prefilter = buildPrefilter(opts);
   let yielded = 0;
 
   for (const [source, root] of opts.roots) {
     for await (const file of findTranscripts(root.path)) {
-      for await (const turn of loadTurns(file, prefilter, source)) {
+      for await (const turn of loadTurns(file, prefilter, source, skipped)) {
         if (!passesFilters(turn, opts)) continue;
 
         const matchedLineIndices: number[] = [];

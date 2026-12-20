@@ -16,7 +16,27 @@ import type { TranscriptSource, Turn } from "./types.js";
 // A single JSONL record over this many characters is either a pathological
 // tool-result dump or a corrupted file — skip it rather than pay the
 // JSON.parse + text-extract cost twice against readline's buffered line.
-const MAX_JSONL_RECORD_CHARS = 8_000_000;
+export const MAX_JSONL_RECORD_CHARS = 8_000_000;
+
+export class SkippedRecords {
+  private readonly byFile = new Map<string, Set<number>>();
+
+  add(file: string, lineIndex: number): void {
+    const lines = this.byFile.get(file);
+    if (lines === undefined) this.byFile.set(file, new Set([lineIndex]));
+    else lines.add(lineIndex);
+  }
+
+  get files(): number {
+    return this.byFile.size;
+  }
+
+  get records(): number {
+    let total = 0;
+    for (const lines of this.byFile.values()) total += lines.size;
+    return total;
+  }
+}
 
 /**
  * Recursively yield every `*.jsonl` file path under `root`. A missing or
@@ -55,9 +75,10 @@ export async function* loadTurns(
   file: string,
   prefilter?: Prefilter,
   source: TranscriptSource = "claude",
+  skipped?: SkippedRecords,
 ): AsyncGenerator<Turn> {
   const codexState = source === "codex" ? newCodexFileState() : undefined;
-  for await (const { lineIndex, line } of readJsonlLines(file)) {
+  for await (const { lineIndex, line } of readJsonlLines(file, skipped)) {
     const turn =
       codexState === undefined
         ? parseClaudeLine(file, lineIndex, line, prefilter)
@@ -68,6 +89,7 @@ export async function* loadTurns(
 
 export async function* readJsonlLines(
   file: string,
+  skipped?: SkippedRecords,
 ): AsyncGenerator<{ lineIndex: number; line: string }> {
   const stream = createReadStream(file, { encoding: "utf8" });
   const rl = createInterface({ input: stream, crlfDelay: Infinity });
@@ -76,7 +98,10 @@ export async function* readJsonlLines(
     for await (const line of rl) {
       lineIndex++;
       if (line.length === 0) continue;
-      if (line.length > MAX_JSONL_RECORD_CHARS) continue;
+      if (line.length > MAX_JSONL_RECORD_CHARS) {
+        skipped?.add(file, lineIndex);
+        continue;
+      }
       yield { lineIndex, line };
     }
   } catch {

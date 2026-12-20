@@ -1137,3 +1137,84 @@ test("a session that returns after another keeps its own banner in a prefix dump
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+const OVER_LIMIT = 8_000_001;
+
+function withOversizedCorpus(lines, fn) {
+  const dir = mkdtempSync(join(tmpdir(), "cg-cli-"));
+  const reply = (id, pad = 0) =>
+    JSON.stringify({
+      type: "assistant",
+      sessionId: "ffffffff-1111-2222-3333-444444444444",
+      timestamp: "2026-07-13T00:00:00Z",
+      message: {
+        id,
+        stop_reason: "end_turn",
+        usage: { input_tokens: 1, output_tokens: 2 },
+        content: [{ type: "text", text: "needle" + "x".repeat(pad) }],
+      },
+    });
+  const oversized = (id) => {
+    const base = reply(id).length;
+    return reply(id, OVER_LIMIT - base);
+  };
+  writeFileSync(
+    join(dir, "a.jsonl"),
+    lines
+      .map((l) =>
+        l === "big" ? oversized(`big${String(Math.random())}`) : reply(l),
+      )
+      .join("\n"),
+  );
+  try {
+    fn(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("a skipped oversized record is reported once on stderr, stdout untouched", () => {
+  withOversizedCorpus(["msg_1", "big"], (root) => {
+    for (const args of [
+      ["needle", "--root", root, "-c"],
+      ["needle", "--root", root, "--json"],
+      ["--usage", "--root", root],
+    ]) {
+      const r = spawnCli(args);
+      expect(r.status).toBe(0);
+      expect(r.stderr).toBe(
+        "cg: skipped 1 record over 8000000 characters in 1 file; results are partial\n",
+      );
+    }
+    expect(spawnCli(["needle", "--root", root, "-c"]).stdout.trim()).toBe("1");
+  });
+});
+
+test("a run where every record is oversized still exits 1, with the warning", () => {
+  withOversizedCorpus(["big", "big"], (root) => {
+    for (const args of [
+      ["needle", "--root", root],
+      ["--usage", "--root", root],
+    ]) {
+      const r = spawnCli(args);
+      expect(r.status).toBe(1);
+      expect(r.stdout).toBe("");
+      expect(r.stderr).toContain("cg: skipped 2 records over 8000000");
+    }
+  });
+});
+
+test("a run with nothing oversized prints no warning", () => {
+  withOversizedCorpus(["msg_1"], (root) => {
+    expect(spawnCli(["needle", "--root", root]).stderr).toBe("");
+  });
+});
+
+test("--max-count stopping early reports only the records it reached", () => {
+  withOversizedCorpus(["big", "msg_1", "big"], (root) => {
+    const r = spawnCli(["needle", "--root", root, "-m", "1"]);
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain("cg: skipped 1 record over 8000000");
+    expect(r.stderr).toContain("stopped at 1");
+  });
+});
