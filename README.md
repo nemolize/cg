@@ -52,8 +52,12 @@ $ npx @nemolize/cg "auth flow"
 - Substring match by default.
 - `-e, --regex` — treat the pattern as a regular expression. A regex search
   skips any line longer than 1,000,000 UTF-16 code units, as a guard against
-  catastrophic backtracking; literal searches have no such limit. Either kind of
-  search still skips a transcript record longer than 8,000,000 characters.
+  catastrophic backtracking; literal searches have no such limit.
+- Every mode (search, `--json`, `-c`, `-l`, `--session`, `--usage`) skips a
+  transcript record longer than 8,000,000 characters. A run that skipped any
+  prints one line to stderr (`cg: skipped N records over 8000000 characters in
+M files; results may be partial`). Stdout and the exit status are unchanged,
+  so a count or usage total from such a run may be a lower bound.
 - `-F, --fixed` — force literal match (overrides `--regex`).
 - `-i, --ignore-case` — case-insensitive match.
 - A pattern starting with `-` needs `--` before it, as with `grep`:

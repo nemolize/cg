@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 
 import { parseArgs } from "../src/args.js";
+import { SkippedRecords } from "../src/loader.js";
 import { scanUsage } from "../src/usageScan.js";
 
 async function withDirs(fn) {
@@ -20,7 +21,7 @@ async function withDirs(fn) {
   }
 }
 
-async function scan({ claude, codex }, extra = []) {
+async function scan({ claude, codex }, extra = [], skipped = undefined) {
   const parsed = parseArgs(
     ["--usage", "--root", claude, "--codex-root", codex, ...extra],
     {},
@@ -28,7 +29,7 @@ async function scan({ claude, codex }, extra = []) {
   );
   if (parsed.kind !== "options") throw new Error(JSON.stringify(parsed));
   const out = [];
-  for await (const event of scanUsage(parsed.options)) out.push(event);
+  for await (const event of scanUsage(parsed.options, skipped)) out.push(event);
   return out;
 }
 
@@ -471,5 +472,32 @@ test("rollouts of an older and a newer Codex shape both yield their records", as
       { inputTokens: 9, outputTokens: 1, totalTokens: 10 },
       { inputTokens: 9, outputTokens: 1, totalTokens: 10 },
     ]);
+  });
+});
+
+test("an oversized record in a fork's parent is counted once however many passes read it", async () => {
+  await withDirs(async (dirs) => {
+    const huge = "x".repeat(8_000_001);
+    await write(dirs.codex, "rollout-parent.jsonl", [
+      huge,
+      meta({ id: "parent-thread", session_id: "parent-sess" }),
+      huge,
+      call(10, 10),
+    ]);
+    await write(dirs.codex, "rollout-child.jsonl", [
+      meta({
+        id: "child-thread",
+        session_id: "child-sess",
+        forked_from_id: "parent-thread",
+      }),
+      call(7, 7),
+    ]);
+    const skipped = new SkippedRecords();
+    const records = await scan(dirs, ["--source", "codex"], skipped);
+    expect(
+      records.map((r) => r.usage.totalTokens).sort((a, b) => a - b),
+    ).toStrictEqual([7, 10]);
+    expect(skipped.recordCount).toBe(2);
+    expect(skipped.fileCount).toBe(1);
   });
 });

@@ -11,7 +11,13 @@ import { join } from "node:path";
 
 import { expect, test } from "vitest";
 
-import { findTranscripts, isReadableDir, loadTurns } from "../src/loader.js";
+import {
+  findTranscripts,
+  isReadableDir,
+  loadTurns,
+  readJsonlLines,
+  SkippedRecords,
+} from "../src/loader.js";
 
 async function withTempDir(fn) {
   const dir = await mkdtemp(join(tmpdir(), "cg-test-"));
@@ -508,5 +514,46 @@ test("loadTurns flags a `!` output record only when the whole string is one bash
       false,
       false,
     ]);
+  });
+});
+
+const LIMIT = 8_000_000;
+
+function paddedLine(length) {
+  const base = JSON.stringify({
+    type: "assistant",
+    message: { content: [{ type: "text", text: "" }] },
+  });
+  const pad = length - base.length;
+  return base.replace('"text":""', `"text":"${"x".repeat(pad)}"`);
+}
+
+test("a record of exactly 8,000,000 characters is read, one character more is skipped and counted", async () => {
+  await withTempDir(async (dir) => {
+    const file = join(dir, "a.jsonl");
+    await writeFile(
+      file,
+      [paddedLine(LIMIT), paddedLine(LIMIT + 1)].join("\n") + "\n",
+    );
+    expect(paddedLine(LIMIT)).toHaveLength(LIMIT);
+    const skipped = new SkippedRecords();
+    const turns = [];
+    for await (const t of loadTurns(file, undefined, "claude", skipped))
+      turns.push(t);
+    expect(turns.map((t) => t.lineIndex)).toStrictEqual([0]);
+    expect(skipped.recordCount).toBe(1);
+    expect(skipped.fileCount).toBe(1);
+  });
+});
+
+test("an oversized record read in several passes is counted once", async () => {
+  await withTempDir(async (dir) => {
+    const file = join(dir, "a.jsonl");
+    await writeFile(file, paddedLine(LIMIT + 1) + "\n");
+    const skipped = new SkippedRecords();
+    for (let pass = 0; pass < 3; pass++) {
+      await Array.fromAsync(readJsonlLines(file, skipped));
+    }
+    expect(skipped.recordCount).toBe(1);
   });
 });

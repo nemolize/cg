@@ -1,6 +1,10 @@
 import { newCodexFileState } from "./codex.js";
 import { passesFilters } from "./filters.js";
-import { findTranscripts, readJsonlLines } from "./loader.js";
+import {
+  findTranscripts,
+  readJsonlLines,
+  type SkippedRecords,
+} from "./loader.js";
 import type { Options, ResolvedRoot, Turn } from "./types.js";
 import {
   type CodexUsageLine,
@@ -36,6 +40,7 @@ function inScope(event: UsageEvent, opts: Options): boolean {
 async function* scanClaude(
   root: ResolvedRoot,
   opts: Options,
+  skipped: SkippedRecords | undefined,
 ): AsyncGenerator<UsageEvent> {
   const byMessage = new Map<string, UsageEvent>();
   for await (const file of findTranscripts(root.path)) {
@@ -43,7 +48,7 @@ async function* scanClaude(
       string,
       { final?: UsageEvent | undefined; last: UsageEvent }
     >();
-    for await (const { lineIndex, line } of readJsonlLines(file)) {
+    for await (const { lineIndex, line } of readJsonlLines(file, skipped)) {
       const parsed = parseClaudeUsageLine(file, lineIndex, line);
       if (parsed === undefined) continue;
       const reply = replies.get(parsed.messageId);
@@ -65,12 +70,15 @@ async function* scanClaude(
   yield* byMessage.values();
 }
 
-async function findForkParents(files: string[]): Promise<Map<string, string>> {
+async function findForkParents(
+  files: string[],
+  skipped: SkippedRecords | undefined,
+): Promise<Map<string, string>> {
   const fileByThread = new Map<string, string>();
   const forkedFrom = new Map<string, string>();
   for (const file of files) {
     const state = newCodexFileState();
-    for await (const { lineIndex, line } of readJsonlLines(file)) {
+    for await (const { lineIndex, line } of readJsonlLines(file, skipped)) {
       parseCodexUsageLine(file, lineIndex, line, state);
       if (state.sessionId !== undefined) break;
     }
@@ -88,10 +96,11 @@ async function findForkParents(files: string[]): Promise<Map<string, string>> {
 
 async function* codexEvents(
   file: string,
+  skipped: SkippedRecords | undefined,
 ): AsyncGenerator<{ event: UsageEvent; infoKey: string; duplicate: boolean }> {
   const state = newCodexFileState();
   let previousKey: string | undefined;
-  for await (const { lineIndex, line } of readJsonlLines(file)) {
+  for await (const { lineIndex, line } of readJsonlLines(file, skipped)) {
     const parsed: CodexUsageLine | undefined = parseCodexUsageLine(
       file,
       lineIndex,
@@ -108,9 +117,10 @@ async function* codexEvents(
 async function inScopeInfoKeys(
   file: string,
   opts: Options,
+  skipped: SkippedRecords | undefined,
 ): Promise<Set<string>> {
   const keys = new Set<string>();
-  for await (const { event, infoKey } of codexEvents(file)) {
+  for await (const { event, infoKey } of codexEvents(file, skipped)) {
     if (inScope(event, opts)) keys.add(infoKey);
   }
   return keys;
@@ -123,20 +133,24 @@ async function inScopeInfoKeys(
 async function* scanCodex(
   root: ResolvedRoot,
   opts: Options,
+  skipped: SkippedRecords | undefined,
 ): AsyncGenerator<UsageEvent> {
   const files: string[] = [];
   for await (const file of findTranscripts(root.path)) files.push(file);
 
-  const parentOf = await findForkParents(files);
+  const parentOf = await findForkParents(files, skipped);
   const parentKeys = new Map<string, Set<string>>();
   for (const parent of new Set(parentOf.values())) {
-    parentKeys.set(parent, await inScopeInfoKeys(parent, opts));
+    parentKeys.set(parent, await inScopeInfoKeys(parent, opts, skipped));
   }
 
   for (const file of files) {
     const parent = parentOf.get(file);
     const replayed = parent === undefined ? undefined : parentKeys.get(parent);
-    for await (const { event, infoKey, duplicate } of codexEvents(file)) {
+    for await (const { event, infoKey, duplicate } of codexEvents(
+      file,
+      skipped,
+    )) {
       if (duplicate || !inScope(event, opts)) continue;
       if (replayed?.has(infoKey) === true) continue;
       yield event;
@@ -144,8 +158,13 @@ async function* scanCodex(
   }
 }
 
-export async function* scanUsage(opts: Options): AsyncGenerator<UsageEvent> {
+export async function* scanUsage(
+  opts: Options,
+  skipped?: SkippedRecords,
+): AsyncGenerator<UsageEvent> {
   for (const [source, root] of opts.roots) {
-    yield* source === "claude" ? scanClaude(root, opts) : scanCodex(root, opts);
+    yield* source === "claude"
+      ? scanClaude(root, opts, skipped)
+      : scanCodex(root, opts, skipped);
   }
 }

@@ -24,10 +24,10 @@ Pattern:
   Substring match by default. A pattern starting with - needs -- before it
   (cg -- -foo).
   -e, --regex          Treat <pattern> as a regular expression (lines over
-                       1,000,000 UTF-16 code units are skipped;
-                       any search skips records over 8,000,000 characters)
+                       1,000,000 UTF-16 code units are skipped)
   -F, --fixed          Force literal match (overrides --regex)
   -i, --ignore-case    Case-insensitive match
+  Every mode skips records over 8,000,000 characters and says so on stderr.
 
 Scope:
   --source <claude|codex|both>

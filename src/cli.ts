@@ -15,7 +15,11 @@ import {
   shouldColor,
 } from "./format.js";
 import { isRecord } from "./guards.js";
-import { isReadableDir } from "./loader.js";
+import {
+  isReadableDir,
+  MAX_JSONL_RECORD_CHARS,
+  SkippedRecords,
+} from "./loader.js";
 import { search } from "./search.js";
 import type { Hit, Options, ResolvedRoot, TranscriptSource } from "./types.js";
 import { formatUsageJson } from "./usage.js";
@@ -70,6 +74,17 @@ function unreadableRootsMessage(roots: ResolvedRoot[]): string {
   return `cg: no transcripts found — ${listed} ${verb}\n`;
 }
 
+function skippedRecordsMessage(skipped: SkippedRecords): string | undefined {
+  if (skipped.recordCount === 0) return undefined;
+  const records = skipped.recordCount;
+  const files = skipped.fileCount;
+  return (
+    `cg: skipped ${String(records)} ${records === 1 ? "record" : "records"} ` +
+    `over ${String(MAX_JSONL_RECORD_CHARS)} characters in ${String(files)} ` +
+    `${files === 1 ? "file" : "files"}; results may be partial\n`
+  );
+}
+
 async function main(): Promise<number> {
   installEpipeGuard();
   const home = homedir();
@@ -115,7 +130,21 @@ async function main(): Promise<number> {
   }
   const opts: Options = { ...requested, roots: readableRoots };
 
-  if (readableRoots.has("codex") && opts.file !== undefined) {
+  const skipped = new SkippedRecords();
+  try {
+    return await run(opts, home, skipped);
+  } finally {
+    const message = skippedRecordsMessage(skipped);
+    if (message !== undefined) process.stderr.write(message);
+  }
+}
+
+async function run(
+  opts: Options,
+  home: string,
+  skipped: SkippedRecords,
+): Promise<number> {
+  if (opts.roots.has("codex") && opts.file !== undefined) {
     process.stderr.write(
       "cg: --file matches only Codex apply_patch edits; other Codex tool calls are not searched\n",
     );
@@ -123,7 +152,7 @@ async function main(): Promise<number> {
 
   if (opts.usage) {
     let records = 0;
-    for await (const event of scanUsage(opts)) {
+    for await (const event of scanUsage(opts, skipped)) {
       records++;
       await writeStdout(formatUsageJson(event) + "\n");
     }
@@ -153,7 +182,7 @@ async function main(): Promise<number> {
   >();
 
   try {
-    for await (const hit of search(opts)) {
+    for await (const hit of search(opts, skipped)) {
       count++;
       firstHit ??= hit;
 
