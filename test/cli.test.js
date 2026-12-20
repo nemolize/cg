@@ -1027,3 +1027,30 @@ test("--usage prints one record per reply, whatever the text filters would selec
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a literal search finds a needle on a line past the regex limit, --regex skips it", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cg-cli-"));
+  const length = 1_000_001;
+  writeFileSync(
+    join(dir, "large.jsonl"),
+    JSON.stringify({
+      type: "user",
+      sessionId: "large",
+      timestamp: "2026-07-13T00:00:00Z",
+      cwd: "/proj-large",
+      message: { content: "x".repeat(length - 6) + "needle" },
+    }),
+  );
+  const count = (...flags) =>
+    spawnCli(["--source", "claude", "--root", dir, ...flags, "needle", "-c"]);
+  try {
+    for (const flags of [[], ["--fixed"], ["--regex", "--fixed"], ["-i"]]) {
+      const res = count(...flags);
+      expect(res.status).toBe(0);
+      expect(res.stdout.trim()).toMatch(/1/);
+    }
+    expect(count("--regex").status).toBe(1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

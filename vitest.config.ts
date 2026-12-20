@@ -15,8 +15,8 @@ export default defineConfig({
       // the numbers act as a ratchet rather than a target to drift down to.
       thresholds: {
         autoUpdate: true,
-        statements: 99.02,
-        branches: 96.49,
+        statements: 99.07,
+        branches: 96.63,
         functions: 100,
         lines: 99.87,
       },

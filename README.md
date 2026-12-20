@@ -50,7 +50,9 @@ $ npx @nemolize/cg "auth flow"
 ### Pattern
 
 - Substring match by default.
-- `-e, --regex` — treat the pattern as a regular expression.
+- `-e, --regex` — treat the pattern as a regular expression. A regex search
+  skips any line longer than 1,000,000 UTF-16 code units, as a guard against
+  catastrophic backtracking; literal searches have no such limit.
 - `-F, --fixed` — force literal match (overrides `--regex`).
 - `-i, --ignore-case` — case-insensitive match.
 - A pattern starting with `-` needs `--` before it, as with `grep`:

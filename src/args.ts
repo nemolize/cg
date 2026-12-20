@@ -23,7 +23,8 @@ Usage:
 Pattern:
   Substring match by default. A pattern starting with - needs -- before it
   (cg -- -foo).
-  -e, --regex          Treat <pattern> as a regular expression
+  -e, --regex          Treat <pattern> as a regular expression (lines over
+                       1,000,000 UTF-16 code units are skipped)
   -F, --fixed          Force literal match (overrides --regex)
   -i, --ignore-case    Case-insensitive match
 

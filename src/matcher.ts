@@ -7,10 +7,9 @@ export interface Matcher {
   ranges(line: string): [number, number][];
 }
 
-// JS has no regex execution timeout, so a catastrophic-backtracking pattern on
-// a long line can wedge the whole scan. Skip lines above this length rather
-// than evaluate them — a transcript line over 1 MB is already pathological.
-const MAX_MATCH_LINE_BYTES = 1_000_000;
+// JS has no regex timeout: a backtracking `--regex` pattern on a long line can
+// wedge the scan. Escaped literals cannot backtrack, so they are never skipped.
+const MAX_REGEX_LINE_UNITS = 1_000_000;
 
 export function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -47,7 +46,10 @@ export function buildMatcher(opts: Options): Matcher {
   }
 
   const flags = opts.ignoreCase ? "gi" : "g";
-  const source = patternIsRegexSource(opts) ? pattern : escapeRegex(pattern);
+  const isRegexSource = patternIsRegexSource(opts);
+  const source = isRegexSource ? pattern : escapeRegex(pattern);
+  const tooLong = (line: string): boolean =>
+    isRegexSource && line.length > MAX_REGEX_LINE_UNITS;
   let re: RegExp;
   try {
     re = new RegExp(source, flags);
@@ -58,12 +60,12 @@ export function buildMatcher(opts: Options): Matcher {
 
   return {
     test(line: string): boolean {
-      if (line.length > MAX_MATCH_LINE_BYTES) return false;
+      if (tooLong(line)) return false;
       re.lastIndex = 0;
       return re.test(line);
     },
     ranges(line: string): [number, number][] {
-      if (line.length > MAX_MATCH_LINE_BYTES) return [];
+      if (tooLong(line)) return [];
       const out: [number, number][] = [];
       re.lastIndex = 0;
       for (const m of line.matchAll(re)) {

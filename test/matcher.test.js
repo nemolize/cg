@@ -107,3 +107,45 @@ test("an empty pattern is still a real pattern, not the no-pattern case", () => 
   expect(m.test("anything")).toBe(true);
   expect(m.ranges("ab")).toEqual([]);
 });
+
+const REGEX_LINE_LIMIT = 1_000_000;
+
+function lineOfLength(length, needle) {
+  return "x".repeat(length - needle.length) + needle;
+}
+
+test.each([
+  ["default", {}],
+  ["--fixed", { fixed: true }],
+  ["--fixed overriding --regex", { fixed: true, regex: true }],
+  ["--ignore-case", { ignoreCase: true }],
+])(
+  "literal search (%s) matches on both sides of the regex limit",
+  (_, over) => {
+    const m = buildMatcher(opts({ pattern: "needle", ...over }));
+    for (const length of [REGEX_LINE_LIMIT, REGEX_LINE_LIMIT + 1]) {
+      const line = lineOfLength(length, "needle");
+      expect(m.test(line)).toBe(true);
+      expect(m.ranges(line)).toEqual([[length - 6, length]]);
+    }
+  },
+);
+
+test("--ignore-case literal search past the limit ignores case", () => {
+  const m = buildMatcher(opts({ pattern: "needle", ignoreCase: true }));
+  const line = lineOfLength(REGEX_LINE_LIMIT + 1, "NEEDLE");
+  expect(m.test(line)).toBe(true);
+  expect(m.ranges(line)).toEqual([
+    [REGEX_LINE_LIMIT - 5, REGEX_LINE_LIMIT + 1],
+  ]);
+});
+
+test("--regex matches at the limit but skips one unit past it", () => {
+  const m = buildMatcher(opts({ pattern: "needle", regex: true }));
+  const atLimit = lineOfLength(REGEX_LINE_LIMIT, "needle");
+  expect(m.test(atLimit)).toBe(true);
+  expect(m.ranges(atLimit)).toEqual([[REGEX_LINE_LIMIT - 6, REGEX_LINE_LIMIT]]);
+  const past = lineOfLength(REGEX_LINE_LIMIT + 1, "needle");
+  expect(m.test(past)).toBe(false);
+  expect(m.ranges(past)).toEqual([]);
+});
