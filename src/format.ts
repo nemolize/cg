@@ -262,8 +262,8 @@ export function formatSessionLine(
 }
 
 /**
- * Banner printed once above a `--session` dump, carrying the per-session
- * metadata that `formatHit` repeats on every hit.
+ * Banner above each run of one session's dump turns, carrying the metadata
+ * that `formatHit` repeats on every hit.
  */
 export function formatDumpBanner(
   turn: Turn,

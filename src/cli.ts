@@ -139,6 +139,7 @@ async function main(): Promise<number> {
   const resumeLines: string[] = [];
   const dumping = opts.session !== undefined;
   const dumpedSessions = new Set<string>();
+  let lastDumpKey: string | undefined;
   // Keyed by source and file as well as id: a shared "?" would merge unrelated
   // sessionless turns, and the two agents' id spaces overlap in form.
   const sessionTally = new Map<
@@ -181,11 +182,12 @@ async function main(): Promise<number> {
       } else if (opts.json) {
         await writeStdout(formatHitJson(hit, opts, home) + "\n");
       } else if (dumping) {
-        if (newSession) {
+        if (dumpKey !== lastDumpKey) {
           const banner = formatDumpBanner(hit.turn, home, color);
           await writeStdout(
-            (dumpedSessions.size > 1 ? "\n" : "") + banner + "\n\n",
+            (lastDumpKey === undefined ? "" : "\n") + banner + "\n\n",
           );
+          lastDumpKey = dumpKey;
         }
         await writeStdout(formatDumpTurn(hit, opts, color) + "\n\n");
       } else {
