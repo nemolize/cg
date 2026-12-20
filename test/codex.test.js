@@ -38,6 +38,18 @@ function message(role, text, over = {}) {
   });
 }
 
+function reasoning(summaryTexts, over = {}) {
+  return JSON.stringify({
+    timestamp: "2026-09-14T04:00:00.000Z",
+    type: "response_item",
+    payload: {
+      type: "reasoning",
+      summary: summaryTexts.map((text) => ({ type: "summary_text", text })),
+      ...over,
+    },
+  });
+}
+
 async function withCodexFile(lines, fn, prefilter) {
   const dir = await mkdtemp(join(tmpdir(), "cg-codex-"));
   const file = join(dir, "rollout-2026-09-14T03-54-20-thread-1.jsonl");
@@ -541,24 +553,8 @@ test("reasoning contributes its plaintext summary, and nothing when empty", asyn
   await withCodexFile(
     [
       meta(),
-      JSON.stringify({
-        timestamp: "2026-09-14T04:06:00.000Z",
-        type: "response_item",
-        payload: {
-          type: "reasoning",
-          summary: [{ type: "summary_text", text: "**Reading the needle**" }],
-          encrypted_content: "opaque",
-        },
-      }),
-      JSON.stringify({
-        timestamp: "2026-09-14T04:07:00.000Z",
-        type: "response_item",
-        payload: {
-          type: "reasoning",
-          summary: [],
-          encrypted_content: "opaque",
-        },
-      }),
+      reasoning(["**Reading the needle**"], { encrypted_content: "opaque" }),
+      reasoning([], { encrypted_content: "opaque" }),
     ],
     (turns) => {
       expect(turns.length).toBe(1);
@@ -1001,4 +997,35 @@ test("an id that is shell-unsafe or could read as an option gets no resume comma
   expect(
     resumeCommandFor("claude", "0198f1c2-7b3a-7c1e-9d4e-5a6b7c8d9e0f"),
   ).toBe("claude --resume 0198f1c2-7b3a-7c1e-9d4e-5a6b7c8d9e0f");
+});
+
+const OVER_ARG_LIMIT_LINES = 200_000;
+const HUGE = "x\n".repeat(OVER_ARG_LIMIT_LINES);
+
+test("a message with more lines than the engine accepts as call arguments is kept whole, and the next turn still loads", async () => {
+  await withCodexFile(
+    [
+      meta(),
+      message("assistant", `${HUGE}last line`),
+      message("user", "next turn"),
+    ],
+    (turns) => {
+      expect(turns).toHaveLength(2);
+      expect(turns[0].textLines).toHaveLength(OVER_ARG_LIMIT_LINES + 1);
+      expect(turns[0].textLines.at(-1)).toBe("last line");
+      expect(turns[1].textLines).toEqual(["next turn"]);
+    },
+  );
+});
+
+test("a reasoning summary with more lines than the engine accepts as call arguments is kept whole, and the next turn still loads", async () => {
+  await withCodexFile(
+    [meta(), reasoning([`${HUGE}last line`]), message("user", "next turn")],
+    (turns) => {
+      expect(turns).toHaveLength(2);
+      expect(turns[0].textLines).toHaveLength(OVER_ARG_LIMIT_LINES + 1);
+      expect(turns[0].textLines.at(-1)).toBe("last line");
+      expect(turns[1].textLines).toEqual(["next turn"]);
+    },
+  );
 });

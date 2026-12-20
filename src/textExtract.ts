@@ -1,4 +1,5 @@
 import { isRecord } from "./guards.js";
+import { appendLines } from "./lines.js";
 import type { ContentKind, ToolCall, ToolResult } from "./types.js";
 
 /** Text lines plus the tool calls `--tool` / `--file` filter on. */
@@ -139,7 +140,7 @@ function collectToolUse(
   if (name !== "") out.push(`${TOOL_MARK} ${name}`);
 
   const input = block["input"];
-  out.push(...renderToolInput(input));
+  appendLines(out, renderToolInput(input));
   const paths = isRecord(input)
     ? Object.entries(input).flatMap(([key, value]) =>
         PATH_FIELDS.has(key) && typeof value === "string" && value !== ""
