@@ -8,7 +8,7 @@ export interface Matcher {
 }
 
 // JS has no regex timeout: a backtracking `--regex` pattern on a long line can
-// wedge the scan. Escaped literals cannot backtrack, so they are never skipped.
+// wedge the scan.
 const MAX_REGEX_LINE_UNITS = 1_000_000;
 
 export function escapeRegex(s: string): string {
@@ -48,7 +48,7 @@ export function buildMatcher(opts: Options): Matcher {
   const flags = opts.ignoreCase ? "gi" : "g";
   const isRegexSource = patternIsRegexSource(opts);
   const source = isRegexSource ? pattern : escapeRegex(pattern);
-  const tooLong = (line: string): boolean =>
+  const skippedByRegexGuard = (line: string): boolean =>
     isRegexSource && line.length > MAX_REGEX_LINE_UNITS;
   let re: RegExp;
   try {
@@ -60,12 +60,12 @@ export function buildMatcher(opts: Options): Matcher {
 
   return {
     test(line: string): boolean {
-      if (tooLong(line)) return false;
+      if (skippedByRegexGuard(line)) return false;
       re.lastIndex = 0;
       return re.test(line);
     },
     ranges(line: string): [number, number][] {
-      if (tooLong(line)) return [];
+      if (skippedByRegexGuard(line)) return [];
       const out: [number, number][] = [];
       re.lastIndex = 0;
       for (const m of line.matchAll(re)) {

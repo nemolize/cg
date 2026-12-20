@@ -1047,7 +1047,7 @@ test("a literal search finds a needle on a line past the regex limit, --regex sk
     for (const flags of [[], ["--fixed"], ["--regex", "--fixed"], ["-i"]]) {
       const res = count(...flags);
       expect(res.status).toBe(0);
-      expect(res.stdout.trim()).toMatch(/1/);
+      expect(res.stdout.trim()).toBe("1");
     }
     expect(count("--regex").status).toBe(1);
   } finally {
