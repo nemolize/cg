@@ -13,9 +13,6 @@ import type { Prefilter } from "./prefilter.js";
 import { extractContent } from "./textExtract.js";
 import type { TranscriptSource, Turn } from "./types.js";
 
-// A single JSONL record over this many characters is either a pathological
-// tool-result dump or a corrupted file — skip it rather than pay the
-// JSON.parse + text-extract cost twice against readline's buffered line.
 export const MAX_JSONL_RECORD_CHARS = 8_000_000;
 
 export class SkippedRecords {
@@ -27,11 +24,11 @@ export class SkippedRecords {
     else lines.add(lineIndex);
   }
 
-  get files(): number {
+  get fileCount(): number {
     return this.byFile.size;
   }
 
-  get records(): number {
+  get recordCount(): number {
     let total = 0;
     for (const lines of this.byFile.values()) total += lines.size;
     return total;

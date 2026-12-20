@@ -75,13 +75,13 @@ function unreadableRootsMessage(roots: ResolvedRoot[]): string {
 }
 
 function skippedRecordsMessage(skipped: SkippedRecords): string | undefined {
-  if (skipped.records === 0) return undefined;
-  const records = skipped.records;
-  const files = skipped.files;
+  if (skipped.recordCount === 0) return undefined;
+  const records = skipped.recordCount;
+  const files = skipped.fileCount;
   return (
     `cg: skipped ${String(records)} ${records === 1 ? "record" : "records"} ` +
     `over ${String(MAX_JSONL_RECORD_CHARS)} characters in ${String(files)} ` +
-    `${files === 1 ? "file" : "files"}; results are partial\n`
+    `${files === 1 ? "file" : "files"}; results may be partial\n`
   );
 }
 

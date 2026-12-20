@@ -1160,11 +1160,7 @@ function withOversizedCorpus(lines, fn) {
   };
   writeFileSync(
     join(dir, "a.jsonl"),
-    lines
-      .map((l) =>
-        l === "big" ? oversized(`big${String(Math.random())}`) : reply(l),
-      )
-      .join("\n"),
+    lines.map((l) => (l === "big" ? oversized("big") : reply(l))).join("\n"),
   );
   try {
     fn(dir);
@@ -1183,7 +1179,7 @@ test("a skipped oversized record is reported once on stderr, stdout untouched", 
       const r = spawnCli(args);
       expect(r.status).toBe(0);
       expect(r.stderr).toBe(
-        "cg: skipped 1 record over 8000000 characters in 1 file; results are partial\n",
+        "cg: skipped 1 record over 8000000 characters in 1 file; results may be partial\n",
       );
     }
     expect(spawnCli(["needle", "--root", root, "-c"]).stdout.trim()).toBe("1");
@@ -1217,4 +1213,19 @@ test("--max-count stopping early reports only the records it reached", () => {
     expect(r.stderr).toContain("cg: skipped 1 record over 8000000");
     expect(r.stderr).toContain("stopped at 1");
   });
+});
+
+test("records skipped in several files are counted per file", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cg-cli-"));
+  const huge = "x".repeat(OVER_LIMIT);
+  writeFileSync(join(dir, "a.jsonl"), huge);
+  writeFileSync(join(dir, "b.jsonl"), `${huge}\n${huge}`);
+  try {
+    const r = spawnCli(["needle", "--root", dir]);
+    expect(r.stderr).toBe(
+      "cg: skipped 3 records over 8000000 characters in 2 files; results may be partial\n",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

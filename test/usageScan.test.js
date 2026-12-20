@@ -497,7 +497,7 @@ test("an oversized record in a fork's parent is counted once however many passes
     expect(
       records.map((r) => r.usage.totalTokens).sort((a, b) => a - b),
     ).toStrictEqual([7, 10]);
-    expect(skipped.records).toBe(2);
-    expect(skipped.files).toBe(1);
+    expect(skipped.recordCount).toBe(2);
+    expect(skipped.fileCount).toBe(1);
   });
 });

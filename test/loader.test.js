@@ -541,8 +541,8 @@ test("a record of exactly 8,000,000 characters is read, one character more is sk
     for await (const t of loadTurns(file, undefined, "claude", skipped))
       turns.push(t);
     expect(turns.map((t) => t.lineIndex)).toStrictEqual([0]);
-    expect(skipped.records).toBe(1);
-    expect(skipped.files).toBe(1);
+    expect(skipped.recordCount).toBe(1);
+    expect(skipped.fileCount).toBe(1);
   });
 });
 
@@ -554,6 +554,6 @@ test("an oversized record read in several passes is counted once", async () => {
     for (let pass = 0; pass < 3; pass++) {
       await Array.fromAsync(readJsonlLines(file, skipped));
     }
-    expect(skipped.records).toBe(1);
+    expect(skipped.recordCount).toBe(1);
   });
 });
