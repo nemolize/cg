@@ -15,10 +15,10 @@ export default defineConfig({
       // the numbers act as a ratchet rather than a target to drift down to.
       thresholds: {
         autoUpdate: true,
-        statements: 99.07,
-        branches: 96.65,
+        statements: 99.08,
+        branches: 96.66,
         functions: 100,
-        lines: 99.87,
+        lines: 99.88,
       },
     },
   },

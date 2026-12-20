@@ -32,6 +32,11 @@ function inScope(event: UsageEvent, opts: Options): boolean {
   return passesFilters(turn, opts);
 }
 
+function beatsKept(candidate: UsageEvent, kept: UsageEvent): boolean {
+  if (candidate.final !== kept.final) return candidate.final === true;
+  return candidate.file < kept.file;
+}
+
 async function* scanClaude(
   root: ResolvedRoot,
   opts: Options,
@@ -56,7 +61,9 @@ async function* scanClaude(
           : { ...final, final: true };
       if (!inScope(chosen, opts)) continue;
       const kept = byMessage.get(id);
-      if (kept === undefined || file < kept.file) byMessage.set(id, chosen);
+      if (kept === undefined || beatsKept(chosen, kept)) {
+        byMessage.set(id, chosen);
+      }
     }
   }
   yield* byMessage.values();

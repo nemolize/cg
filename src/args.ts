@@ -88,7 +88,8 @@ Context & output:
                        cacheCreationInputTokens, outputTokens,
                        reasoningOutputTokens (Codex), totalTokens}; a key whose
                        source field is missing or invalid is left out, never 0.
-                       A message.id found in several files counts once (the
+                       A message.id found in several files counts once (a
+                       final copy wins over an unfinished one, then the
                        smallest path); a Codex event repeating the previous
                        event's info, or replayed from a fork's parent, is dropped
   --color <always|never|auto>   Colorize output (default: auto)

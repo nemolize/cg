@@ -139,6 +139,72 @@ test("a message.id in several files counts once, from the smallest path", async 
   });
 });
 
+test("a final copy of a message.id wins over an unfinished one, whatever the file names", async () => {
+  const unfinished = claudeLine({
+    version: "2.1.306",
+    usage: claudeUsage({ output_tokens: 1 }),
+  });
+  const final = claudeLine({
+    stop: "end_turn",
+    usage: claudeUsage({ output_tokens: 42 }),
+  });
+  for (const [unfinishedName, finalName] of [
+    ["a.jsonl", "b.jsonl"],
+    ["b.jsonl", "a.jsonl"],
+  ]) {
+    await withDirs(async (dirs) => {
+      await write(dirs.claude, unfinishedName, [unfinished]);
+      await write(dirs.claude, finalName, [final]);
+      const records = await scan(dirs, ["--source", "claude"]);
+      expect(records).toHaveLength(1);
+      expect(records[0]).toMatchObject({ final: true });
+      expect(records[0].usage.totalTokens).toBe(1 + 10 + 100 + 42);
+      expect(records[0].file).toBe(join(dirs.claude, finalName));
+    });
+  }
+});
+
+test("equally unfinished copies of a message.id tie on the smallest path", async () => {
+  await withDirs(async (dirs) => {
+    const line = (sessionId) =>
+      claudeLine({ sessionId, version: "2.1.306", usage: claudeUsage() });
+    await write(dirs.claude, "b.jsonl", [line("later")]);
+    await write(dirs.claude, "a.jsonl", [line("earlier")]);
+    const records = await scan(dirs, ["--source", "claude"]);
+    expect(records.map((r) => [r.sessionId, r.final])).toStrictEqual([
+      ["earlier", false],
+    ]);
+  });
+});
+
+test("a filter that leaves only the unfinished copy in scope yields it, flagged unfinalised", async () => {
+  await withDirs(async (dirs) => {
+    await write(dirs.claude, "a.jsonl", [
+      claudeLine({
+        sessionId: "unfinished",
+        version: "2.1.306",
+        timestamp: "2026-11-01T00:00:00Z",
+      }),
+    ]);
+    await write(dirs.claude, "b.jsonl", [
+      claudeLine({
+        sessionId: "final",
+        stop: "end_turn",
+        timestamp: "2020-01-01T00:00:00Z",
+      }),
+    ]);
+    const records = await scan(dirs, [
+      "--source",
+      "claude",
+      "--since",
+      "2026-01-01",
+    ]);
+    expect(records.map((r) => [r.sessionId, r.final])).toStrictEqual([
+      ["unfinished", false],
+    ]);
+  });
+});
+
 test("only files in scope compete for a message.id", async () => {
   await withDirs(async (dirs) => {
     await write(dirs.claude, "a.jsonl", [
