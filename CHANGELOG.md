@@ -1,5 +1,23 @@
 # @nemolize/cc-grep
 
+## 0.11.1
+
+### Patch Changes
+
+- [#323](https://github.com/nemolize/cg/pull/323) [`dea2fb5`](https://github.com/nemolize/cg/commit/dea2fb59a53d6d258a6f34e453fe634906cd8d3a) - Plain-text output no longer slows down quadratically when one turn holds thousands of matching lines: the tool header above each match is now found in one pass instead of a scan back from every match. Output is unchanged.
+
+- [#314](https://github.com/nemolize/cg/pull/314) [`8081bd9`](https://github.com/nemolize/cg/commit/8081bd96d1f80be4b21172ef50b2b36f94e7817a) - A single Claude or Codex record with hundreds of thousands of lines no longer aborts the whole scan with `Maximum call stack size exceeded`; its lines, including the last one, stay searchable and later turns are still read.
+
+- [#316](https://github.com/nemolize/cg/pull/316) [`64922e0`](https://github.com/nemolize/cg/commit/64922e0f108a4b55e9239a7efb5d45227785560a) - A literal search (the default, `--fixed`, `-i`) no longer silently drops a match on a line longer than 1,000,000 UTF-16 code units, and highlights it. Only `--regex` still skips such lines, as a guard against catastrophic backtracking; the README and `--help` now say so.
+
+- [#318](https://github.com/nemolize/cg/pull/318) [`9f84345`](https://github.com/nemolize/cg/commit/9f843455d2dba178812753506c2738e272475d4c) - Colored output (`--color always`) no longer corrupts emoji and other supplementary-plane characters when a regex match covers only part of one (for example `-e .`); the whole character is highlighted instead of showing two replacement characters.
+
+- [#320](https://github.com/nemolize/cg/pull/320) [`7bdd210`](https://github.com/nemolize/cg/commit/7bdd2102c6d0df4c57f5c03575177742b1e0ee29) - `--usage` no longer drops a reply's only final token count when the same `message.id` appears in several files: a final copy now wins over an unfinished one, and the smallest path only breaks ties between copies of the same kind, so renaming files no longer decides between a final and an unfinished copy.
+
+- [#321](https://github.com/nemolize/cg/pull/321) [`0dcd17c`](https://github.com/nemolize/cg/commit/0dcd17cb5a31ad3bbd8f2531fc2affab52f05d82) - A run that skips a transcript record over 8,000,000 characters now says so on stderr (once, with the record and file counts), so a count or usage total that may be partial no longer looks complete. Stdout and exit statuses are unchanged.
+
+- [#319](https://github.com/nemolize/cg/pull/319) [`3fc5311`](https://github.com/nemolize/cg/commit/3fc5311902b5d05621bcbb040aff8e2deb4acf5f) - `--session <prefix>` matching several sessions no longer prints a turn under the wrong session's banner when a session reappears after another (for example across a session's separate subagent logs); every change of session now gets its own banner.
+
 ## 0.11.0
 
 ### Minor Changes
