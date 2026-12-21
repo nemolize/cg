@@ -29,10 +29,15 @@ runtime, `bun install`, `bun test`, or `bun check` / `lint` / `fmt`.
   | pattern with no hits | 16.7 s, 241 MB | 16.9 s, 181 MB |
   | `--usage`            | 21.6 s, 376 MB | 18.7 s, 528 MB |
 
-  The gain is 0-15% and `--usage` uses more memory under Bun. A no-hit search
-  still takes about 16 s on both, so reading and parsing the JSONL dominates,
-  not the runtime. This is one machine, three runs, one hit pattern: treat it
-  as an order of magnitude, not a benchmark.
+  Each cell is the mean of 3 runs, memory is peak RSS, and the patterns were
+  `denyRead` (hits) and a random literal (no hits). The gain is about -1% to
+  15% and `--usage` uses more memory under Bun. A no-hit search skips JSON
+  parsing through the prefilter (`src/prefilter.ts`), so its ~17 s on both is
+  reading and line splitting, which the runtime barely changes. Parsing and
+  matching are what Bun speeds up (hits minus no-hits: about 5 s on Node, 2 s
+  on Bun), but they are a minority of wall time on this corpus. This is one
+  machine and two patterns: treat it as an order of magnitude, not a
+  benchmark.
 
 - **Users run `npx @nemolize/cg`.** Requiring Bun would raise the barrier for
   a gain of at most 15%.
@@ -49,5 +54,5 @@ runtime, `bun install`, `bun test`, or `bun check` / `lint` / `fmt`.
 - No change to the toolchain.
 - Revisit if the CLI is distributed as a single executable (then `bun compile`
   is worth evaluating; Bun 1.5 labels it experimental) or if profiling shows a
-  runtime-bound hot path. A faster scan is more likely to come from the
-  algorithm (for example `prefilter.ts`) than from the runtime.
+  runtime-bound hot path. A faster scan is more likely to come from reading
+  and splitting fewer bytes (`src/loader.ts`) than from the runtime.
